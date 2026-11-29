@@ -1,0 +1,27 @@
+{
+  "notebook": "Build_Poker_AI_Step_by_Step.ipynb",
+  "runs": [
+    {
+      "mode": "project",
+      "status": "passed",
+      "code_cells": 31,
+      "markdown_cells": 33,
+      "embedded_plots": 1,
+      "keyboard_input_checks": "passed",
+      "execution_method": "fresh IPython process; no Jupyter server or kernel transport",
+      "python_version": "3.12.14",
+      "nbformat_version": "5.11.1"
+    },
+    {
+      "mode": "standalone",
+      "status": "passed",
+      "code_cells": 31,
+      "markdown_cells": 33,
+      "embedded_plots": 1,
+      "keyboard_input_checks": "passed",
+      "execution_method": "fresh IPython process; no Jupyter server or kernel transport",
+      "python_version": "3.12.14",
+      "nbformat_version": "5.11.1"
+    }
+  ]
+}

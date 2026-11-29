@@ -1,0 +1,89 @@
+{
+  "game": "kuhn",
+  "algorithm": "full_tree_cfr",
+  "deterministic": true,
+  "python_version": "3.12.14",
+  "iterations": 50000,
+  "elapsed_seconds": 6.477736595999886,
+  "history": [
+    {
+      "iterations": 0,
+      "self_play_first_seat_chips": 0.125,
+      "equilibrium_first_seat_chips": -0.05555555555555555,
+      "best_response_first_seat_chips": 0.5,
+      "best_response_second_seat_chips": 0.4166666666666667,
+      "first_seat_improvement_available": 0.375,
+      "second_seat_improvement_available": 0.5416666666666667,
+      "nash_conv_chips": 0.9166666666666667,
+      "exploitability_chips": 0.45833333333333337,
+      "vs_uniform_first_seat_chips": 0.125,
+      "vs_uniform_second_seat_chips": -0.125
+    },
+    {
+      "iterations": 10000,
+      "self_play_first_seat_chips": -0.05554639582927162,
+      "equilibrium_first_seat_chips": -0.05555555555555555,
+      "best_response_first_seat_chips": -0.054345107016821305,
+      "best_response_second_seat_chips": 0.058980679646775,
+      "first_seat_improvement_available": 0.001201288812450317,
+      "second_seat_improvement_available": 0.0034342838175033807,
+      "nash_conv_chips": 0.004635572629953698,
+      "exploitability_chips": 0.002317786314976849,
+      "vs_uniform_first_seat_chips": 0.12649050899032752,
+      "vs_uniform_second_seat_chips": 0.16775343841613402
+    },
+    {
+      "iterations": 20000,
+      "self_play_first_seat_chips": -0.05553644031412186,
+      "equilibrium_first_seat_chips": -0.05555555555555555,
+      "best_response_first_seat_chips": -0.05399725060158438,
+      "best_response_second_seat_chips": 0.05726250270260147,
+      "first_seat_improvement_available": 0.0015391897125374768,
+      "second_seat_improvement_available": 0.00172606238847961,
+      "nash_conv_chips": 0.003265252101017087,
+      "exploitability_chips": 0.0016326260505085434,
+      "vs_uniform_first_seat_chips": 0.12372979896514762,
+      "vs_uniform_second_seat_chips": 0.16717031878455138
+    },
+    {
+      "iterations": 30000,
+      "self_play_first_seat_chips": -0.05555409198572988,
+      "equilibrium_first_seat_chips": -0.05555555555555555,
+      "best_response_first_seat_chips": -0.05377179356120695,
+      "best_response_second_seat_chips": 0.05639318050816533,
+      "first_seat_improvement_available": 0.0017822984245229323,
+      "second_seat_improvement_available": 0.0008390885224354508,
+      "nash_conv_chips": 0.002621386946958383,
+      "exploitability_chips": 0.0013106934734791915,
+      "vs_uniform_first_seat_chips": 0.12515025523534198,
+      "vs_uniform_second_seat_chips": 0.16754419340129476
+    },
+    {
+      "iterations": 40000,
+      "self_play_first_seat_chips": -0.05555271256902868,
+      "equilibrium_first_seat_chips": -0.05555555555555555,
+      "best_response_first_seat_chips": -0.05480711110658628,
+      "best_response_second_seat_chips": 0.057108225542747935,
+      "first_seat_improvement_available": 0.0007456014624424023,
+      "second_seat_improvement_available": 0.001555512973719253,
+      "nash_conv_chips": 0.0023011144361616553,
+      "exploitability_chips": 0.0011505572180808277,
+      "vs_uniform_first_seat_chips": 0.12389322278734982,
+      "vs_uniform_second_seat_chips": 0.16701583355011426
+    },
+    {
+      "iterations": 50000,
+      "self_play_first_seat_chips": -0.05555595695098033,
+      "equilibrium_first_seat_chips": -0.05555555555555555,
+      "best_response_first_seat_chips": -0.054575375618356466,
+      "best_response_second_seat_chips": 0.05657303322696087,
+      "first_seat_improvement_available": 0.0009805813326238672,
+      "second_seat_improvement_available": 0.0010170762759805357,
+      "nash_conv_chips": 0.001997657608604403,
+      "exploitability_chips": 0.0009988288043022014,
+      "vs_uniform_first_seat_chips": 0.1254809683948437,
+      "vs_uniform_second_seat_chips": 0.16736920657968013
+    }
+  ],
+  "notes": "Exact enumeration of all deals and all information-set-constrained pure best responses."
+}
