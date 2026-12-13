@@ -2,6 +2,7 @@
 
 import json
 import random
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
@@ -11,6 +12,12 @@ from .strategy import Strategy
 
 class SessionStopped(Exception):
     """The human ended a session; an incomplete hand is not logged."""
+
+
+@dataclass(frozen=True)
+class PublicTurn:
+    player: int
+    history: str
 
 
 def describe_history(history: str) -> str:
@@ -26,7 +33,7 @@ def describe_history(history: str) -> str:
 def play_hand(cards: tuple[str, str], human_seat: int, strategy: Strategy,
               rng: random.Random,
               choose: Callable[[Observation], str],
-              on_bot: Callable[[Observation, str], None] | None = None) -> dict:
+              on_bot: Callable[[PublicTurn, str], None] | None = None) -> dict:
     if type(human_seat) is not int or human_seat not in (0, 1):
         raise ValueError("Human seat must be 0 or 1.")
     state = State(cards)
@@ -38,7 +45,7 @@ def play_hand(cards: tuple[str, str], human_seat: int, strategy: Strategy,
         else:
             action = strategy.sample(observation, rng)
             if on_bot:
-                on_bot(observation, action)
+                on_bot(PublicTurn(state.player, state.history), action)
         state = state.apply(action)
         actions.append(action)
     return {

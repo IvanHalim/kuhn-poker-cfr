@@ -1,0 +1,5 @@
+include Build_Poker_AI_Step_by_Step.ipynb IMPROVEMENT_REPORT.md
+recursive-include benchmarks *.json *.png
+recursive-include examples *.json *.jsonl
+recursive-include tools *.py
+recursive-include tests *.py

@@ -4,10 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "poker-strategy-lab"
-version = "0.1.0"
+version = "0.2.0"
+readme = "README.md"
 description = "An inspectable Kuhn poker CFR trainer with exact evaluation and hand replays"
 requires-python = ">=3.10"
 dependencies = []
+
+[project.optional-dependencies]
+lesson = ["IPython", "nbformat", "matplotlib", "matplotlib-inline", "ipykernel", "nbclient"]
+verify = ["scipy"]
 
 [project.scripts]
 poker-lab = "poker_lab.__main__:main"
@@ -16,4 +21,4 @@ poker-lab = "poker_lab.__main__:main"
 include = ["poker_lab*"]
 
 [tool.setuptools.package-data]
-poker_lab = ["data/*.json"]
+poker_lab = ["data/*.json", "configs/*.json"]

@@ -1,0 +1,5 @@
+{
+  "state_visit_budgets": [10800, 108000, 540000, 2700000],
+  "sample_seeds": [7, 19, 41, 73, 101],
+  "averaging_delay": 0
+}

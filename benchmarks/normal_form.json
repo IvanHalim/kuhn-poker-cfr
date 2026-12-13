@@ -1,0 +1,14 @@
+{
+  "matrix_shape": [
+    64,
+    64
+  ],
+  "max_absolute_error": {
+    "uniform": 0.0,
+    "analytic": 8.326672684688674e-17,
+    "asymmetric": 2.220446049250313e-16,
+    "model": 2.7755575615628914e-17
+  },
+  "first_seat_lower_bound": -0.05555555555555555,
+  "first_seat_upper_bound": -0.05555555555555555
+}
