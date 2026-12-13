@@ -12,15 +12,18 @@ from .game import ACTIONS, DEALS, INFO_KEYS, State
 from .strategy import Strategy
 
 
+def continuation_value(state: State, first: Strategy, second: Strategy) -> float:
+    """First seat's net chips under fixed policies from a dealt simulator state."""
+    if state.terminal:
+        return float(state.payoff(0))
+    probabilities = (first, second)[state.player].probabilities(state.observe())
+    return sum(p * continuation_value(state.apply(action), first, second)
+               for p, action in zip(probabilities, ACTIONS))
+
+
 def expected_value(first: Strategy, second: Strategy) -> float:
     """First seat's expected net chips per hand, averaged over all deals."""
-    def visit(state: State) -> float:
-        if state.terminal:
-            return float(state.payoff(0))
-        probabilities = (first, second)[state.player].probabilities(state.observe())
-        return sum(p * visit(state.apply(action))
-                   for p, action in zip(probabilities, ACTIONS))
-    return sum(visit(State(cards)) for cards in DEALS) / len(DEALS)
+    return sum(continuation_value(State(cards), first, second) for cards in DEALS) / len(DEALS)
 
 
 def best_response(opponent: Strategy, player: int) -> tuple[float, Strategy]:

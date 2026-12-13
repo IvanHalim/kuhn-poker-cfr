@@ -8,6 +8,18 @@ from types import MappingProxyType
 from typing import Mapping
 
 from .game import ACTIONS, INFO_KEYS, Observation
+from .storage import write_json
+
+
+def format_probability(p: float, digits: int = 1) -> str:
+    """Keep rare actions distinguishable from impossible actions in the trainer."""
+    percent = round(100 * p, digits)
+    unit = 10 ** -digits
+    if 0 < p and percent == 0:
+        return f"<{unit:.{digits}f}%"
+    if p < 1 and percent == 100:
+        return f">{100-unit:.{digits}f}%"
+    return f"{percent:.{digits}f}%"
 
 
 class Strategy:
@@ -57,23 +69,23 @@ class Strategy:
 
 
 def save_model(path: str | Path, strategy: Strategy, *, iterations: int,
-               metrics: dict | None = None) -> None:
+               metrics: dict | None = None, algorithm: str = "full_tree_cfr") -> None:
     if type(iterations) is not int or iterations < 0:
         raise ValueError("Model iterations must be a nonnegative integer.")
-    destination = Path(path)
-    destination.parent.mkdir(parents=True, exist_ok=True)
     data = {
-        "format_version": 1, "game": "kuhn", "algorithm": "full_tree_cfr",
+        "format_version": 1, "game": "kuhn", "algorithm": algorithm,
         "iterations": iterations, "action_order": ["p", "b"],
         "probabilities": strategy.to_dict(), "metrics": metrics or {},
     }
-    destination.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    write_json(path, data)
 
 
 def load_model(path: str | Path) -> tuple[Strategy, dict]:
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Expected a JSON model object.")
+    if data.get("kind") == "trainer_checkpoint":
+        raise ValueError("Playing and evaluation require an exported policy. Use resume for a checkpoint.")
     if data.get("format_version") != 1 or data.get("game") != "kuhn":
         raise ValueError("Expected a version 1 Kuhn model.")
     if data.get("action_order") != ["p", "b"]:

@@ -4,24 +4,34 @@
     {
       "mode": "project",
       "status": "passed",
-      "code_cells": 31,
-      "markdown_cells": 33,
-      "embedded_plots": 1,
+      "code_cells": 39,
+      "markdown_cells": 41,
+      "embedded_plots": 2,
       "keyboard_input_checks": "passed",
-      "execution_method": "fresh IPython process; no Jupyter server or kernel transport",
-      "python_version": "3.12.14",
-      "nbformat_version": "5.11.1"
+      "execution_method": "fresh IPython process with keyboard checks",
+      "python_version": "3.12.16",
+      "nbformat_version": "5.11.1",
+      "jupyter_kernel": {
+        "status": "passed",
+        "code_cells": 39,
+        "python_version": "3.12.16"
+      }
     },
     {
       "mode": "standalone",
       "status": "passed",
-      "code_cells": 31,
-      "markdown_cells": 33,
-      "embedded_plots": 1,
+      "code_cells": 39,
+      "markdown_cells": 41,
+      "embedded_plots": 2,
       "keyboard_input_checks": "passed",
-      "execution_method": "fresh IPython process; no Jupyter server or kernel transport",
-      "python_version": "3.12.14",
-      "nbformat_version": "5.11.1"
+      "execution_method": "fresh IPython process with keyboard checks",
+      "python_version": "3.12.16",
+      "nbformat_version": "5.11.1",
+      "jupyter_kernel": {
+        "status": "passed",
+        "code_cells": 39,
+        "python_version": "3.12.16"
+      }
     }
   ]
 }

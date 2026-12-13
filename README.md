@@ -1,226 +1,126 @@
 # Poker Strategy Lab
 
-A guided notebook and runnable application for studying game AI through **Kuhn
-poker**. Build the rules and agents step by step, train a strategy with
-counterfactual regret minimization (CFR), play against it, and review its decisions.
+Build a poker solver you can check by hand. The notebook goes from chip accounting to regret matching, three CFR trainers and a playable game. The terminal application lets you inspect the learning tables, price a decision with hidden cards, and revisit the same observation after a hand. Kuhn poker is small enough to evaluate every policy exactly.
 
-The learning path is `Build_Poker_AI_Step_by_Step.ipynb`: 33 explanation cells and
-31 runnable code cells, with saved outputs, exercises, a learning-curve plot, and
-an optional interactive game. It implements the essential logic inside the
-notebook. The companion terminal application provides the organized, tested form.
+## Start here
 
-This version uses **tabular CFR**. The terminal application includes a trained
-policy and has no third-party runtime dependencies. A graphical trainer, Leduc
-poker, and neural agents are later extension milestones.
-
-## Learn step by step
-
-1. Open `Build_Poker_AI_Step_by_Step.ipynb` in your Jupyter-compatible editor.
-2. Select a Python 3.10+ environment and execute cells with **Shift+Enter**.
-3. Pause at the prediction questions before running the checks.
-4. Use **Restart Kernel and Run All** to reproduce the full lesson.
-
-The notebook works on its own, including the game and learning code. When run
-inside this project it also checks agreement with the companion application's
-rules, training, model format, and replay format. Its default run does not block
-for keyboard input; set `PLAY_INTERACTIVELY = True` in the marked cell to play.
-
-The final export writes a model, a demo replay, and training measurements under
-`notebook_output`. Those three generated files are overwritten on re-execution.
-The notebook requires a notebook runner; matplotlib is optional for the plot.
-Its numerical results remain available without matplotlib.
-
-## Run the terminal application
-
-Requires Python **3.10 or newer**. Extract the archive and open a terminal in the
-`poker_strategy_lab` folder, alongside this README.
+From the extracted project directory, use Python **3.10 or newer**. The terminal application uses the standard library. Its bundled policy was trained for 50,000 full-tree CFR iterations.
 
 ```bash
 python -m poker_lab play
+python -m poker_lab analyze --card Q --history b --opponent equilibrium
+python -m poker_lab replay examples/interrupted_session.jsonl
 ```
 
-On macOS/Linux use `python3` if needed. On Windows, `py` can replace `python`.
-No API key, GPU, package installation, or model download is required.
+During play, enter `p` to check or fold, `b` to bet or call, `?` for a hint, or `q` to stop. The default alternates seats for ten hands. A new JSONL replay saves each completed hand, including folds. For a reproducible game use `play --hands 10 --seed 42 --log replays/practice.jsonl` with a new filename.
 
-You will play 10 hands against the bundled policy, alternating seats. Enter `p`
-to check/fold, `b` to bet/call, `?` for a strategy hint, or `q` to end the session.
-Full action names are also accepted. Completed hands are saved automatically.
+Open the notebook in a Python notebook editor and use **Restart Kernel and Run All**. Its 39 code cells implement the lesson inline. It runs when copied away from the project. Interactive play is opt-in through `PLAY_INTERACTIVELY`. The export cell writes a policy, a session and a learning curve to `notebook_output/`. Beside the package, it also compares the implementations. [Build Poker AI Step by Step](Build_Poker_AI_Step_by_Step.ipynb)
 
-## Commands
+For an installed terminal command or the optional lesson and verification dependencies, use a virtual environment.
 
 ```bash
-# Inspect the bundled agent's exact performance.
-python -m poker_lab evaluate
+python -m venv .venv
+# macOS / Linux
+source .venv/bin/activate
+# Windows PowerShell uses .venv\Scripts\Activate.ps1
+python -m pip install .
+poker-lab evaluate
+# For the notebook, plots, Jupyter kernel checks and SciPy LP
+python -m pip install '.[lesson,verify]'
+```
 
-# Show its action frequencies at all 12 information sets.
-python -m poker_lab strategy
+## Rules and information
 
-# Train a fresh policy; these explicitly selected output files are overwritten.
-python -m poker_lab train --iterations 20000
+Each player antes one chip and gets a distinct card from J, Q, K. Seat 1 checks or bets one chip. After a check, seat 2 checks or bets. Facing a bet, a player folds or calls. Two checks and called bets go to showdown, where the higher card wins. The winner nets one chip after two checks and two after a call. When a bet induces a fold, the bettor recovers their own bet and wins the opponent's ante. Both seats' net chips sum to zero.
 
-# Play against your newly trained policy.
-python -m poker_lab play --model models/kuhn_custom.json
+An observation contains the actor, their card, and the public history. A key such as `0:Q:pb` means seat 1 holds Q, checked, and faces seat 2's bet. The terminal displays seats 1 and 2, while stored seat IDs are 0 and 1. Remembering the card and full action sequence gives perfect recall. Six ordered deals and four public decision histories make 24 dealt decision states, grouped into 12 information sets. Each set contains two compatible hidden cards.
 
-# Use reproducible randomness and choose a replay filename that does not exist.
-python -m poker_lab play --hands 20 --seed 42 --log replays/my_session.jsonl
+## Why CFR works
 
-# Review the session above, or inspect the included simulated example.
-python -m poker_lab replay replays/my_session.jsonl
+At an information set, compare each action with the value of following the current mixture. Sum the differences over compatible deals, weighted by chance and the opponent's probability of getting there. This teaches a player how to act even after an earlier move they currently avoid. Regret matching puts the next round's probability on positive accumulated regrets, in proportion to their size, and falls back to uniform if both are nonpositive.
+
+In a perfect-recall game, a player's regret for switching to a complete alternative plan is bounded by the sum of positive counterfactual regrets across information sets, taking the largest action regret at each set. Sublinear growth of cumulative regret yields vanishing regret per round. In two-player zero-sum self-play the players' average regrets bound the best-response gains against their average strategies. To recover a behavioral average, weight each row by the actor's own reach. A round in which the actor never checks contributes zero to their average response after checking. The notebook works both hidden deals of `0:Q:pb` through the calculation. [Original CFR paper](https://papers.nips.cc/paper_files/paper/2007/hash/08d98638c6fcd194a4b1e6992063e944-Abstract.html)
+
+## Compare the updates
+
+All three algorithms start from zero tables. Traversal returns seat 1's net payoff and converts the advantage to the actor's perspective before accumulating regrets. A pass freezes every policy row. A visit counts each entry to a dealt decision or terminal, including zero-reach branches. The chance root is excluded. There are nine visits per dealt tree.
+
+| CLI algorithm | One iteration and regret rule | Strategy sums | Visits |
+|---|---|---|---:|
+| `full_tree_cfr` | One pass over six deals with probability 1/6 each. Both seats update simultaneously with signed regrets. | Pre-update row × own reach × deal probability, weight 1 | 54 |
+| `cfr_plus` | Two full passes, seat 1 then seat 2. Sum the updating seat's deltas across deals, add to stored regret, clip at zero, then take a new snapshot. | Each updating seat's pre-update row once per round, own reach and chance weighted, times `max(t - delay, 0)`. Rounds start at 1. Default delay 0. | 108 |
+| `chance_sampling` | Draw one uniform ordered deal with replacement. Traverse both actions at every decision. Update both seats simultaneously with signed regrets. | Same raw increment as reference CFR with deal weight `p/q = (1/6)/(1/6) = 1`, unit round weight. Other deals contribute zero. | 9 |
+
+The constant deal mass per private card cancels when exact strategy sums are normalized. For the sampled trainer both the raw regret and raw average increments have the exact full-tree increments as their expectation at a **frozen** profile. Adaptation and normalization can produce different learned policies across runs. A row with zero average mass displays uniform play. The CFR+ implementation uses updating-player averaging, with an optional delay. [CFR+ paper](https://arxiv.org/abs/1407.5042) · [OpenSpiel CFR implementation](https://github.com/google-deepmind/open_spiel/blob/master/open_spiel/python/algorithms/cfr.py) · [Sampling and CFR](https://proceedings.neurips.cc/paper/2009/hash/00411460f7c92d2124a67ea0f4cb5f85-Abstract.html)
+
+```bash
+python -m poker_lab compare --config fast --output reports/fast.json
+python -m poker_lab compare --config long --output reports/long.json
+python tools/plot_comparison.py reports/long.json reports/learning.png
+```
+
+Both presets ship with the installed package. A custom JSON path also works. The fast preset tops out at 108,000 visits, the long preset at 2,700,000. Both use one run per deterministic trainer and five specified seeds for chance sampling. Reports contain every run, exact current and average evaluations, cumulative training and evaluation seconds, a separately measured memory probe, and per-budget summaries. In the long run, average-policy exploitability reached **0.000999** for reference CFR, **0.00000925** for CFR+, and a five-seed mean of **0.001408** for chance sampling. See the report for seed ranges, timing and limitations. [Improvement report](IMPROVEMENT_REPORT.md)
+
+![Exact exploitability of average and current policies over matched state visits](benchmarks/learning_comparison.png)
+
+## Train, inspect and resume
+
+```bash
+python -m poker_lab train --algorithm cfr_plus --averaging-delay 10 --iterations 1000 --report-every 250 --checkpoint models/plus.ckpt.json --output models/plus.json --report reports/fresh.json
+python -m poker_lab strategy --checkpoint models/plus.ckpt.json
+python -m poker_lab resume models/plus.ckpt.json --iterations 4000 --report-every 1000 --output models/plus.json --report reports/resumed.json
+python -m poker_lab evaluate --model models/plus.json
+python -m poker_lab strategy --model models/plus.json
+python -m poker_lab play --model models/plus.json
+```
+
+`train` always starts fresh. `resume` restores the stored algorithm, delay, sums, iteration, traversal count and RNG state. Its iteration count is **additional**. The example ends at round 5,000. Reports record the mode and start/end counts. The unprefixed performance fields in each history row describe the average policy. The `current_` fields describe the next regret-matched profile after the update. Timers restart with the invocation, and work counts continue across resumes.
+
+A version 1 **policy export** stores the average behavioral probabilities in fixed action order `[p, b]`. Use it for play, analysis and exact evaluation. A separate version 1 **trainer checkpoint** stores both cumulative tables, configuration and complete sampling RNG state. The version binds the update and averaging conventions. At the start and each report boundary, a requested checkpoint is flushed to a temporary file and atomically replaced. An interrupted invocation can restart at the latest saved boundary. Resume updates its source by default. Supply a different `--checkpoint` to branch the experiment. Use separate output paths for different runs you want to keep.
+
+The example below continues a supplied sampled run without overwriting the example checkpoint. A fixed integer seed on a fresh sampled run makes the draw sequence reproducible in the same Python environment.
+
+```bash
+python -m poker_lab resume examples/checkpoints/chance_seed7_12000.json --iterations 500 --checkpoint models/branch.ckpt.json --output models/branch.json --report reports/branch.json
+```
+
+## Investigate a decision
+
+```bash
+python -m poker_lab analyze --card Q --history b --opponent equilibrium
+python -m poker_lab analyze --card Q --history b --opponent uniform --continuation equilibrium
+python -m poker_lab analyze --card Q --history pb --opponent examples/policies/chance_seed7.json
 python -m poker_lab replay examples/sample_session.jsonl
-
-# Run the regression suite.
-python -m unittest discover -s tests -v
-
-# See command options.
-python -m poker_lab --help
 ```
 
-To evaluate a custom policy, pass `--model models/kuhn_custom.json` to `evaluate`
-or `strategy`. Training uses deterministic full-tree traversal, so it does not
-need a random seed. Saved model files contain the **average policy**, not the
-optimizer state: each CLI `train` invocation starts a fresh training run.
+`--opponent` governs observed opponent moves and future opponent play. `--continuation` governs the actor's later choices and the displayed reference frequencies. It defaults to the opponent profile. Each accepts `bundled`, `uniform`, `equilibrium` or a saved policy path. Use `-` for an empty public history. A play hint uses the loaded profile for both roles. A replay uses the policy captured in its own header.
 
-## Kuhn poker rules
+With Q facing a bet, the hidden ranks J and K start equally likely. The equilibrium bettor opens J one third of the time and K every time. Conditional on a bet, their probabilities are 1/4 and 3/4. Folding nets −1. Calling nets (1/4)(+2) + (3/4)(−2) = −1. A call can lose two chips on the actual hand and still tie folding at decision time. Against a uniform bettor the posterior is 1/2, 1/2. Calling is worth 0 and folding is worth −1. Opponent assumptions change the answer.
 
-There are three cards: J, Q, K, with K highest. Each player antes 1 chip and
-receives one distinct private card. The third card is unused.
+Advice fixes the actor's own earlier choices. If that earlier move has zero reference probability, the display identifies the deviation. If every compatible hidden card gives the opponent's observed actions zero probability, both the posterior and values are undefined. The display marks differences within 0.01 chip as near ties. Exact indifference uses a numerical tolerance of 1e−12. Replay groups report observed action counts, both action EVs and the mean of **best local value minus chosen value**. A group describes the hands in that session under the saved assumptions. Whole-policy exploitability allows both seats a complete unilateral change of policy and averages over all deals.
 
-- Seat 1 can check or bet 1 chip.
-- After a check, seat 2 can check or bet 1 chip.
-- Facing a bet, the other player can fold or call 1 chip. There are no raises.
-- Two checks or a called bet lead to a showdown. The higher card wins.
-- A fold wins the opponent's ante: net +1/-1. A called bet wins or loses 2 chips.
+## Exact evaluation and validation
 
-For learning, the application reveals both cards after every completed hand,
-including folds. Agents receive only their own card and the public action history
-while playing. Saved replay files contain the full completed deals.
-
-## What the numbers mean
-
-| Metric | Meaning |
-|---|---|
-| `self_play_first_seat_chips` | Seat 1's expected net chips when both seats use the policy |
-| `equilibrium_first_seat_chips` | Kuhn poker's equilibrium value, -1/18, about -0.055556 |
-| `best_response_first_seat_chips` | Seat 1's value when it chooses a best response to the fixed opponent |
-| `best_response_second_seat_chips` | Seat 2's value when it chooses a best response to the fixed opponent |
-| `nash_conv_chips` | Sum of both players' possible gains from unilaterally changing strategy |
-| `exploitability_chips` | NashConv / 2; lower is better and an equilibrium has zero |
-| `vs_uniform_*_seat_chips` | Net value against an agent choosing each legal action with 50% probability |
-
-These results enumerate all six deals; they are **exact expectations for the
-given policy**, not estimates from a small set of played hands. Best responses
-must use one consistent action per information set, even when the opponent's
-hidden card differs. The evaluator enumerates all 64 pure policies for each seat.
-
-Kuhn has a first-seat disadvantage, so a negative seat-1 self-play value near
--1/18 is expected. A good self-play value alone does not prove low exploitability.
-Winning against a uniform agent also does not establish robustness against
-stronger opponents.
-
-Hints and replays display reference action frequencies. Choosing an action with
-low frequency is not automatically a mistake, and losing a hand is not evidence
-of a bad decision. Decision-level expected-loss analysis is a future feature.
-
-## Included baseline
-
-`poker_lab/data/kuhn_cfr.json` was trained from uniform initialization for 50,000
-iterations by the included code. It was not copied from the analytic equilibrium
-fixture. The training history is in `benchmarks/reference_training.json`.
-
-The resulting exploitability is approximately **0.000999 net chips per hand**,
-compared with **0.458333** for the uniform policy. Its first-seat self-play value
-is approximately **-0.055556**. Re-run `evaluate` for the full-precision results.
-
-Training elapsed time in the report describes this particular execution machine;
-it is not a performance promise for your computer.
-
-## Read the code in this order
-
-| File | Purpose |
-|---|---|
-| `Build_Poker_AI_Step_by_Step.ipynb` | Main learning path: explanations, implementation, checks, and app development |
-| `poker_lab/game.py` | Rules, immutable states, and player observations |
-| `poker_lab/strategy.py` | Information-set policies, probability validation, model files |
-| `poker_lab/cfr.py` | Regret matching and full-tree training |
-| `poker_lab/evaluation.py` | Expected payoffs and exact best-response evaluation |
-| `poker_lab/session.py` | Play callbacks, replay validation, and information boundaries |
-| `poker_lab/__main__.py` | Terminal commands and user interaction |
-| `tests/` | Rules, equilibrium, convergence, replay and CLI tests |
-| `tools/validate_notebook.py` | Reproduce notebook execution and compatibility checks in fresh IPython processes |
-
-In `cfr.py`, each iteration freezes the current policies, traverses all deals,
-then updates regrets together. Regret updates use opponent reach and chance;
-average-strategy updates use the acting player's own reach. This keeps the
-learning logic separate from play and presentation.
-
-`Strategy.equilibrium()` supplies an analytic fixture for checking evaluation.
-It is not called by the trainer. Different equilibrium action frequencies can
-be valid, so tests compare value and exploitability rather than requiring the
-learned policy to match that one fixture.
-
-## Reference repositories
-
-| Repository | Best use |
-|---|---|
-| [Google DeepMind OpenSpiel](https://github.com/google-deepmind/open_spiel) | Main reference for game environments, CFR, neural methods and evaluation |
-| [OpenSpiel Kuhn CFR example](https://github.com/google-deepmind/open_spiel/blob/master/open_spiel/python/examples/kuhn_poker_cfr.py) | A small entry point into the framework |
-| [RLCard](https://github.com/datamllab/rlcard) | Card-game environments and training examples; useful when moving to Leduc |
-| [RLCard Leduc CFR example](https://github.com/datamllab/rlcard/blob/master/examples/run_cfr.py) | An end-to-end Leduc experiment to study next |
-| [Eric Steinberger's Deep-CFR](https://github.com/EricSteinberger/Deep-CFR) | Research reference for Deep CFR and Single Deep CFR |
-
-The Deep-CFR repository's setup instructions specify an old PyTorch 0.4.1 stack.
-Treat it as an algorithm/research reference and assess its dependencies before
-trying to run it in a current environment. Upstream repositories were inspected
-as references; their installations were not tested as part of this starter.
-
-Further reading:
-
-- [OpenSpiel introduction](https://openspiel.readthedocs.io/en/latest/intro.html)
-- [OpenSpiel algorithms and evaluation](https://openspiel.readthedocs.io/en/latest/algorithms.html)
-- [Deep Counterfactual Regret Minimization, ICML 2019](https://proceedings.mlr.press/v97/brown19b.html)
-
-This starter is an original implementation; it does not vendor upstream source.
-The references above retain their own licenses. Choose a license for your project
-before publishing it as an open-source repository.
-
-## Next milestones
-
-1. **Understand and reproduce this baseline.** Explain why the observation must
-   exclude the opponent card, why a best response cannot choose independently
-   for each deal, and why the average policy is evaluated.
-2. **Build the trainer interface.** Add a hand-history view, action-frequency
-   display, and experiment comparisons around the tested core.
-3. **Move to Leduc through OpenSpiel.** Add a game/agent adapter instead of
-   attempting to extend Kuhn's hard-coded rules and brute-force evaluator.
-4. **Compare a neural agent.** Study Deep CFR or Neural Fictitious Self-Play and
-   report exploitability, training budget, memory and inference latency. Keep
-   the classical baseline even if the neural approach performs worse.
-5. **Add explanations only after decision analysis exists.** An optional LLM
-   coach should explain verified policy/value results and be evaluated for
-   factual consistency. This version makes no LLM calls.
-
-## Validation and scope
-
-The included 27 tests pass on Python 3.12.14 on Linux. They cover independent chip
-accounting for every deal/terminal history, information-set boundaries, analytic
-equilibrium value, known uniform-policy exploitability, CFR convergence, model
-validation, replay integrity, interrupted sessions, and terminal commands.
-
-All 31 notebook code cells also execute successfully in fresh IPython processes,
-both alongside the package and from a separate directory without it. Additional
-checks exercise keyboard input, hints, invalid input, both player seats, and
-quitting. The notebook format is validated with nbformat. These checks do not
-test a browser UI or Jupyter's kernel transport; this execution environment blocks
-local kernel socket connections. See `benchmarks/notebook_validation.json`.
-
-With nbformat and IPython installed (normally part of a Jupyter environment), run:
+For a fixed policy pair, the evaluator enumerates all six deals and every action branch. A best response selects a single action at each of its six information sets. Enumerating all 64 pure plans per seat enforces that restriction. For self-play value `v` and best-response values `b0, b1`, the two possible improvements are `b0 − v` and `b1 + v`. Their sum is NashConv. Exploitability is NashConv/2, in net chips per hand. The evaluator also reports expected winnings against uniform play in each seat. The uniform policy's exploitability is 11/24. Analytic equilibria have seat 1 value −1/18 and zero exploitability. The trained policy and analytic fixture have separate origins.
 
 ```bash
-python tools/validate_notebook.py
-# Also refresh the notebook's saved outputs:
-python tools/validate_notebook.py --write-outputs
+python -m unittest discover -s tests -v
+python tools/validate_notebook.py --kernel
+python -m tools.verify_normal_form --lp
+python -m poker_lab train --iterations 50000 --report-every 10000 --output models/reference.json --report reports/reference.json
+python tools/check_reference.py models/reference.json reports/reference.json
+python tools/package_lab.py
 ```
 
-The standard-library code targets Python 3.10+; Windows and macOS were not run
-in this environment. This is a learning baseline for a small game, not a completed
-Leduc/Texas Hold'em solver or a neural-network product.
+The notebook validator uses fresh directories and IPython processes for project and standalone execution, including keyboard tests. `--kernel` adds two real Jupyter Run All checks. `--write-outputs` refreshes the notebook after successful validation. The independent normal-form check constructs a 64 × 64 payoff matrix directly from rank comparisons, stakes and pure plans. With SciPy it solves both players' minimax LPs. The historical 50,000-round byte check was reproduced on CPython 3.12.16. The ZIP builder collects the source distribution into `dist/kuhn-poker-cfr-lab.zip`.
+
+| Read in this order | Purpose |
+|---|---|
+| `poker_lab/game.py`, `strategy.py` | Immutable game states, private observations and validated policies |
+| `poker_lab/cfr.py` | Frozen traversals, reach weights and the three update schedules |
+| `poker_lab/evaluation.py`, `decision.py` | Whole-policy best responses and conditional action values |
+| `poker_lab/checkpoint.py`, `experiments.py` | Resume, work accounting and benchmark measurements |
+| `poker_lab/session.py`, `__main__.py` | Play, hints, saved-session validation and terminal commands |
+| `benchmarks/`, `examples/`, `tests/` | Measured results, playable exports, replay fixtures and regression checks |
+
+The implementation targets two-player Kuhn. The larger-game assessment explains the changes in chance, legal actions, information sets and best response needed for an OpenSpiel Leduc adapter. [Assessment and remaining work](IMPROVEMENT_REPORT.md#larger-game-assessment)

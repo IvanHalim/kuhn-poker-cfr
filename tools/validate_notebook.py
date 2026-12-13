@@ -1,13 +1,15 @@
-"""Execute the lesson in fresh IPython processes, without a notebook server.
+"""Execute the lesson in fresh IPython processes. Optionally run real Jupyter kernels.
 
 Requires nbformat and IPython (normally present in a Jupyter installation).
 Matplotlib is optional. Use --write-outputs to save the executed notebook.
-This validates cell execution, not a browser UI or Jupyter kernel transport.
+Use --kernel with nbclient and ipykernel installed for a second Run All in each mode.
 """
 
 import argparse
 from pathlib import Path
 import json
+import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,7 +33,10 @@ def worker(mode, write_outputs):
         from matplotlib_inline.backend_inline import configure_inline_support
         configure_inline_support(shell, "inline")
 
-    notebook = nbformat.read(NOTEBOOK, as_version=4)
+    lesson_path = Path.cwd() / NOTEBOOK.name
+    if mode == "standalone":
+        sys.modules["poker_lab"] = None  # Prove independence even in an installed environment.
+    notebook = nbformat.read(lesson_path, as_version=4)
     nbformat.validate(notebook)
     text_outputs = []
     code_count = 0
@@ -64,8 +69,9 @@ from unittest.mock import patch
 from contextlib import redirect_stdout
 from io import StringIO
 
-with redirect_stdout(StringIO()), patch('builtins.input', side_effect=['invalid', '?'] + ['p'] * 20):
+with redirect_stdout(StringIO()) as output, patch('builtins.input', side_effect=['invalid', '?'] + ['p'] * 20):
     keyboard_records = play_session(learned_policy, hands=4, seed=3)
+assert "Posterior:" in output.getvalue() and "Actor's expected net chips:" in output.getvalue()
 assert len(keyboard_records) == 4
 assert {row['human_seat'] for row in keyboard_records} == {0, 1}
 with redirect_stdout(StringIO()), patch('builtins.input', return_value='q'):
@@ -82,14 +88,15 @@ for row in keyboard_records:
 
     nbformat.validate(notebook)
     if write_outputs:
-        nbformat.write(notebook, NOTEBOOK)
+        notebook.metadata.language_info.version = sys.version.split()[0]
+        nbformat.write(notebook, lesson_path)
     plots = sum("image/png" in output.get("data", {}) for cell in notebook.cells
                 if cell.cell_type == "code" for output in cell.outputs)
     return {
         "mode": mode, "status": "passed", "code_cells": code_count,
         "markdown_cells": sum(cell.cell_type == "markdown" for cell in notebook.cells),
         "embedded_plots": plots, "keyboard_input_checks": "passed",
-        "execution_method": "fresh IPython process; no Jupyter server or kernel transport",
+        "execution_method": "fresh IPython process with keyboard checks",
         "python_version": sys.version.split()[0], "nbformat_version": nbformat.__version__,
     }
 
@@ -97,6 +104,7 @@ for row in keyboard_records:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--write-outputs", action="store_true")
+    parser.add_argument("--kernel", action="store_true", help="Also execute in two clean Jupyter kernels")
     parser.add_argument("--worker", choices=("project", "standalone"), help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
@@ -104,17 +112,54 @@ def main():
         return
 
     reports = []
-    with tempfile.TemporaryDirectory(prefix="standalone_poker_lesson_") as directory:
-        for mode, cwd in (("project", PROJECT), ("standalone", Path(directory))):
+    with tempfile.TemporaryDirectory(prefix="kuhn_lesson_") as directory:
+        root = Path(directory)
+        for mode in ("project", "standalone"):
+            cwd = root / mode
+            cwd.mkdir()
+            shutil.copy2(NOTEBOOK, cwd / NOTEBOOK.name)
+            if mode == "project":
+                shutil.copytree(PROJECT / "poker_lab", cwd / "poker_lab",
+                                ignore=shutil.ignore_patterns("__pycache__"))
             command = [sys.executable, str(Path(__file__).resolve()), "--worker", mode]
             if mode == "project" and args.write_outputs:
                 command.append("--write-outputs")
-            result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=180)
+            env = dict(os.environ, IPYTHONDIR=str(root / ("ipython_" + mode)))
+            env.pop("PYTHONPATH", None)
+            result = subprocess.run(command, cwd=cwd, env=env, capture_output=True, text=True, timeout=180)
             if result.returncode:
                 raise RuntimeError(f"{mode} execution failed:\n{result.stdout}\n{result.stderr}")
             report = json.loads(result.stdout)
             reports.append(report)
             print(f"{mode}: {report['code_cells']} code cells and keyboard checks passed.", flush=True)
+            if args.kernel:
+                import nbformat
+                from nbclient import NotebookClient
+
+                # A second clean directory starts without the first runner's exports.
+                kernel_dir = root / ("kernel_" + mode)
+                kernel_dir.mkdir()
+                if mode == "project":
+                    shutil.copytree(cwd / "poker_lab", kernel_dir / "poker_lab")
+                shutil.copy2(NOTEBOOK, kernel_dir / NOTEBOOK.name)
+                book = nbformat.read(kernel_dir / NOTEBOOK.name, as_version=4)
+                for cell in book.cells:
+                    if cell.cell_type == "code":
+                        cell.outputs = []
+                        cell.execution_count = None
+                executed = NotebookClient(book, kernel_name="python3", timeout=120).execute(
+                    cwd=str(kernel_dir), env=env)
+                nbformat.validate(executed)
+                code = [c for c in executed.cells if c.cell_type == "code"]
+                assert len(code) == report["code_cells"] and all(c.execution_count for c in code)
+                transcript = "".join(o.get("text", "") for c in code for o in c.outputs)
+                marker = "Package cross-check passed" if mode == "project" else "Standalone notebook:"
+                assert marker in transcript
+                report["jupyter_kernel"] = {"status": "passed", "code_cells": len(code),
+                                           "python_version": executed.metadata.language_info.version}
+                print(f"{mode}: Jupyter kernel Run All passed.", flush=True)
+        if args.write_outputs:
+            shutil.copyfile(root / "project" / NOTEBOOK.name, NOTEBOOK)
     destination = PROJECT / "benchmarks" / "notebook_validation.json"
     destination.write_text(json.dumps({"notebook": NOTEBOOK.name, "runs": reports}, indent=2) + "\n")
     print(f"Saved validation report: {destination}")
